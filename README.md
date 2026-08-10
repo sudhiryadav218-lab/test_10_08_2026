@@ -9,9 +9,9 @@ This repository contains Terraform configurations for provisioning Azure infrast
 ```text
 .
 ├── environment/
-│   ├── prepod/                # Pre-production environment configuration (placeholder)
+│   ├── prepod/                # Pre-production environment configuration
 │   │   ├── main.tf
-│   │   ├── provider.tf
+│   │   ├── provider.tf        # Provider & azurerm remote backend configuration
 │   │   ├── terraform.tfvars
 │   │   └── variables.tf
 │   └── prod/                  # Production environment configuration
