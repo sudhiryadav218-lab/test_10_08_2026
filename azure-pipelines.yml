@@ -1,0 +1,81 @@
+# Azure DevOps Pipeline for Terraform Azure Resource Groups
+
+trigger:
+  branches:
+    include:
+      - main
+      - master
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+
+parameters:
+  - name: environment
+    displayName: 'Target Environment'
+    type: string
+    default: 'all'
+    values:
+      - 'all'
+      - 'prepod'
+      - 'prod'
+  - name: action
+    displayName: 'Terraform Action'
+    type: string
+    default: 'plan'
+    values:
+      - 'plan'
+      - 'apply'
+
+variables:
+  - name: azureServiceConnection
+    value: 'azure-sp-connection' # Replace with your Azure Service Connection name in Azure DevOps
+
+stages:
+  - stage: ValidateAndPlan
+    displayName: 'Terraform Validate & Plan'
+    jobs:
+      - job: FormatCheck
+        displayName: 'Format Check'
+        pool:
+          vmImage: 'ubuntu-latest'
+        steps:
+          - task: HashiCorpTerraform@1
+            displayName: 'Install Terraform'
+            inputs:
+              terraformVersion: '1.9.0'
+          - script: terraform fmt -check -recursive
+            displayName: 'Terraform Format Check'
+
+      - job: TerraformPlan
+        displayName: 'Plan Environment'
+        dependsOn: FormatCheck
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          matrix:
+            Preprod:
+              envName: 'prepod'
+            Prod:
+              envName: 'prod'
+        steps:
+          - task: HashiCorpTerraform@1
+            displayName: 'Install Terraform'
+            inputs:
+              terraformVersion: '1.9.0'
+
+          - task: AzureCLI@2
+            displayName: 'Terraform Init, Validate & Plan'
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                set -e
+                cd environment/$(envName)
+                echo "=== Running in environment: $(envName) ==="
+                terraform init
+                terraform validate
+                terraform plan -out=tfplan
