@@ -1,3 +1,1 @@
-variable "rgs" {
-  type = map(string)
-}
+variable "rgs" {}
