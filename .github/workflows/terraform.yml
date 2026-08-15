@@ -75,29 +75,32 @@ jobs:
           terraform_version: "1.9.0"
 
       - name: Azure Login
-        if: github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment
+        if: (github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment) && secrets.AZURE_CREDENTIALS != ''
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-          # Alternatively, for OIDC Federated Credentials:
-          # client-id: ${{ secrets.AZURE_CLIENT_ID }}
-          # tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-          # subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Terraform Init
         if: github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment
-        run: terraform init
+        run: |
+          if [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+            terraform init
+          else
+            echo "AZURE_CREDENTIALS secret not found. Running terraform init with -backend=false..."
+            terraform init -backend=false
+          fi
 
       - name: Terraform Validate
         if: github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment
         run: terraform validate
 
       - name: Terraform Plan
-        if: github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment
+        if: (github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment) && secrets.AZURE_CREDENTIALS != ''
         run: terraform plan -out=tfplan
 
       - name: Terraform Apply
         if: |
+          secrets.AZURE_CREDENTIALS != '' &&
           (github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment) &&
           ((github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')) ||
           (github.event_name == 'workflow_dispatch' && inputs.action == 'apply'))
