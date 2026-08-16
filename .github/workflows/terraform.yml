@@ -82,8 +82,10 @@ jobs:
 
       - name: Terraform Init
         if: github.event_name != 'workflow_dispatch' || inputs.environment == 'all' || inputs.environment == matrix.environment
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
         run: |
-          if [ -n "${{ secrets.AZURE_CREDENTIALS }}" ]; then
+          if [ -n "$AZURE_CREDENTIALS" ]; then
             terraform init
           else
             echo "AZURE_CREDENTIALS secret not found. Running terraform init with -backend=false..."

@@ -74,8 +74,51 @@ stages:
               scriptLocation: 'inlineScript'
               inlineScript: |
                 set -e
+                if [ "${{ parameters.environment }}" != "all" ] && [ "${{ parameters.environment }}" != "$(envName)" ]; then
+                  echo "Skipping environment $(envName) as per target environment selection."
+                  exit 0
+                fi
                 cd environment/$(envName)
                 echo "=== Running in environment: $(envName) ==="
                 terraform init
                 terraform validate
                 terraform plan -out=tfplan
+
+  - stage: Apply
+    displayName: 'Terraform Apply'
+    dependsOn: ValidateAndPlan
+    condition: and(succeeded(), or(eq(parameters.action, 'apply'), and(eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'))))
+    jobs:
+      - job: TerraformApply
+        displayName: 'Apply Environment'
+        pool:
+          vmImage: 'ubuntu-latest'
+        strategy:
+          matrix:
+            Preprod:
+              envName: 'prepod'
+            Prod:
+              envName: 'prod'
+        steps:
+          - checkout: self
+          - task: HashiCorpTerraform@1
+            displayName: 'Install Terraform'
+            inputs:
+              terraformVersion: '1.9.0'
+
+          - task: AzureCLI@2
+            displayName: 'Terraform Apply'
+            inputs:
+              azureSubscription: '$(azureServiceConnection)'
+              scriptType: 'bash'
+              scriptLocation: 'inlineScript'
+              inlineScript: |
+                set -e
+                if [ "${{ parameters.environment }}" != "all" ] && [ "${{ parameters.environment }}" != "$(envName)" ]; then
+                  echo "Skipping apply for environment $(envName) as per target environment selection."
+                  exit 0
+                fi
+                cd environment/$(envName)
+                echo "=== Applying in environment: $(envName) ==="
+                terraform init
+                terraform apply -auto-approve
